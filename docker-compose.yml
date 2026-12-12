@@ -118,7 +118,7 @@ services:
   # and change the DB_CONNECTION_STR environment variable in insights_bot or
   # insights_bot_local service
   db_local:
-    image: postgres:alpine
+    image: postgres:17.12-alpine3.25
     restart: unless-stopped
     environment:
       - POSTGRES_PASSWORD=123456
@@ -140,7 +140,7 @@ services:
   # and change the REDIS_HOST and REDIS_PORT environment variable in insights_bot or
   # insights_bot_local service
   redis_local:
-    image: redis:7
+    image: redis:7.4.12-bookworm
     restart: unless-stopped
     environment:
       - REDIS_PASSWORD=123456

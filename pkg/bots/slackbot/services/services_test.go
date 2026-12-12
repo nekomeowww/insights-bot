@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"github.com/nekomeowww/insights-bot/internal/configs"
-	"github.com/nekomeowww/insights-bot/internal/datastore"
 	"github.com/nekomeowww/insights-bot/pkg/logger"
 	"github.com/nekomeowww/insights-bot/pkg/tutils"
 	"github.com/sirupsen/logrus"
@@ -18,10 +17,7 @@ import (
 func newTestServices() *Services {
 	config := configs.NewTestConfig()()
 
-	ent, err := datastore.NewEnt()(datastore.NewEntParams{
-		Configs:   config,
-		Lifecycle: tutils.NewEmtpyLifecycle(),
-	})
+	ent, err := tutils.NewTestEnt(config)
 	if err != nil {
 		log.Fatal("datastore init failed")
 	}

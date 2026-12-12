@@ -2,7 +2,11 @@ package chathistories
 
 import (
 	"context"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -35,10 +39,7 @@ func TestMain(m *testing.M) {
 		panic(err)
 	}
 
-	ent, err := datastore.NewEnt()(datastore.NewEntParams{
-		Lifecycle: tutils.NewEmtpyLifecycle(),
-		Configs:   config,
-	})
+	ent, err := tutils.NewTestEnt(config)
 	if err != nil {
 		panic(err)
 	}
@@ -68,20 +69,27 @@ func TestExtractTextFromMessage(t *testing.T) {
 		assert := assert.New(t)
 		require := require.New(t)
 
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			switch r.URL.Path {
+			case "/docs":
+				_, _ = fmt.Fprint(w, "<title>Documentation</title>")
+			case "/long":
+				_, _ = fmt.Fprintf(w, "<title>%s</title>", strings.Repeat("文", 201))
+			default:
+				http.NotFound(w, r)
+			}
+		}))
+		defer server.Close()
+
+		docs, long, missing := server.URL+"/docs", server.URL+"/long", server.URL+"/missing"
 		message := &tgbotapi.Message{
-			MessageID: 666,
-			From:      &tgbotapi.User{ID: 23333333},
-			Date:      1683386000,
-			Chat:      &tgbotapi.Chat{ID: 0xc0001145e4},
-			Text:      "看看这些链接：https://docs.swift.org/swift-book/documentation/the-swift-programming-language/stringsandcharacters/#Extended-Grapheme-Clusters 、https://www.youtube.com/watch?v=outcGtbnMuQ https://github.com/nekomeowww/insights-bot 还有 这个，和这个 https://twitter.com/GoogleDevEurope/status/1640667303158198272",
+			Text: "看看这个 " + docs + " " + long + " " + missing,
 			Entities: []tgbotapi.MessageEntity{
-				{Type: "url", Offset: 7, Length: 127, URL: "", Language: ""},
-				{Type: "url", Offset: 136, Length: 43, URL: "", Language: ""},
-				{Type: "url", Offset: 180, Length: 42, URL: "", Language: ""},
-				{Type: "text_link", Offset: 226, Length: 2, URL: "https://matters.town/@1435Club/322889-%E8%BF%99%E5%87%A0%E5%A4%A9-web3%E5%9C%A8%E5%A4%A7%E7%90%86%E5%8F%91%E7%94%9F%E4%BA%86%E4%BB%80%E4%B9%88", Language: ""},
-				{Type: "url", Offset: 233, Length: 62, URL: "https://twitter.com/GoogleDevEurope/status/1640667303158198272", Language: ""},
+				{Type: "text_link", Offset: 2, Length: 2, URL: "https://example.org/%E6%96%87"},
+				{Type: "url", Offset: 5, Length: len(docs)},
+				{Type: "url", Offset: 6 + len(docs), Length: len(long)},
+				{Type: "url", Offset: 7 + len(docs) + len(long), Length: len(missing)},
 			},
-			Photo: []tgbotapi.PhotoSize{},
 		}
 
 		openaiClient, ok := model.openAI.(*openaimock.MockClient)
@@ -89,11 +97,11 @@ func TestExtractTextFromMessage(t *testing.T) {
 
 		openaiClient.SummarizeAnyStub = func(ctx context.Context, s string) (*goopenai.ChatCompletionResponse, error) {
 			return &goopenai.ChatCompletionResponse{
-				Choices: []goopenai.ChatCompletionChoice{{Message: goopenai.ChatCompletionMessage{Content: "11年前，Go 1发布了。Google Developers Europe呼吁大家庆祝这一天，加入当地见面会和试用Go Playground。如果你和他们一样是一位Gopher，请分享这条推文。"}}},
+				Choices: []goopenai.ChatCompletionChoice{{Message: goopenai.ChatCompletionMessage{Content: "摘要"}}},
 			}, nil
 		}
 
-		expect := "看看这些链接：[Documentation](https://docs.swift.org/swift-book/documentation/the-swift-programming-language/stringsandcharacters/#Extended-Grapheme-Clusters) 、[GPT-4 Developer Livestream - YouTube](https://www.youtube.com/watch?v=outcGtbnMuQ) [GitHub - nekomeowww/insights-bot: A bot works with OpenAI GPT models to provide insights for your info flows.](https://github.com/nekomeowww/insights-bot) 还有 [这个](https://matters.town/@1435Club/322889-这几天-web3在大理发生了什么)，和这个 https://twitter.com/GoogleDevEurope/status/1640667303158198272"
+		expect := fmt.Sprintf("看看[这个](https://example.org/文) [Documentation](%s) [摘要](%s) %s", docs, long, missing)
 		assert.Equal(expect, model.ExtractTextFromMessage(message))
 	})
 }

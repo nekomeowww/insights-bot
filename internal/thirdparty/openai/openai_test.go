@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"github.com/nekomeowww/insights-bot/internal/configs"
-	"github.com/nekomeowww/insights-bot/internal/datastore"
 	"github.com/nekomeowww/insights-bot/internal/lib"
 	"github.com/nekomeowww/insights-bot/pkg/tutils"
 	"github.com/stretchr/testify/require"
@@ -16,17 +15,16 @@ import (
 var client *OpenAIClient
 
 func TestMain(m *testing.M) {
+	config := configs.NewTestConfig()()
+
 	logger, err := lib.NewLogger()(lib.NewLoggerParams{
-		Configs: configs.NewTestConfig()(),
+		Configs: config,
 	})
 	if err != nil {
 		panic(err)
 	}
 
-	ent, err := datastore.NewEnt()(datastore.NewEntParams{
-		Lifecycle: tutils.NewEmtpyLifecycle(),
-		Configs:   configs.NewTestConfig()(),
-	})
+	ent, err := tutils.NewTestEnt(config)
 	if err != nil {
 		panic(err)
 	}

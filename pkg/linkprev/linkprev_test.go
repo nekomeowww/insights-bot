@@ -2,6 +2,9 @@ package linkprev
 
 import (
 	"context"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
@@ -13,7 +16,22 @@ import (
 
 func TestPreview(t *testing.T) {
 	t.Run("GeneralWebsite", func(t *testing.T) {
-		meta, err := NewClient().Preview(context.Background(), "https://nolebase.ayaka.io")
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			_, _ = io.WriteString(w, `<html><head>
+				<title>Nólëbase | 记录回忆，知识和畅想的地方</title>
+				<meta name="description" content="记录回忆，知识和畅想的地方">
+				<link rel="icon" href="/logo.svg">
+				<meta name="author" content="絢香猫, 絢香音">
+				<meta name="keywords" content="markdown, knowledge-base, 知识库, vitepress, obsidian, notebook, notes, nekomeowww, LittleSound">
+				<meta property="og:title" content="Nólëbase">
+				<meta property="og:image" content="https://nolebase.ayaka.io/og.png">
+				<meta property="og:description" content="记录回忆，知识和畅想的地方">
+				<meta property="og:site_name" content="Nólëbase">
+			</head></html>`)
+		}))
+		defer server.Close()
+
+		meta, err := NewClient().Preview(context.Background(), server.URL)
 		assert.NoError(t, err)
 		assert.Equal(t, Meta{
 			Title:       "Nólëbase | 记录回忆，知识和畅想的地方",

@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 # --- builder ---
-FROM golang:1.25 as builder
+FROM golang:1.27.5 AS builder
 
 RUN GO111MODULE=on
 
@@ -21,7 +21,7 @@ COPY . /app/insights-bot
 RUN go build -a -o "release/insights-bot" "github.com/nekomeowww/insights-bot/cmd/insights-bot"
 
 # --- runner ---
-FROM debian as runner
+FROM debian AS runner
 
 RUN apt update && apt upgrade -y && apt install -y ca-certificates curl && update-ca-certificates
 

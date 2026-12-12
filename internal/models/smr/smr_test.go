@@ -3,6 +3,8 @@ package smr
 import (
 	"context"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"strings"
 	"testing"
@@ -31,16 +33,27 @@ func TestMain(m *testing.M) {
 }
 
 func TestExtractContentFromURL(t *testing.T) {
-	t.Run("NoHost", func(t *testing.T) {
-		assert := assert.New(t)
-		require := require.New(t)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 
-		article, err := model.extractContentFromURL(context.Background(), "https://a.b.c")
-		require.Error(err)
-		require.Nil(article)
+		_, _ = fmt.Fprint(w, "<html><head><title>Example article</title></head><body><article><p>Article text for summarization.</p></article></body></html>")
+	}))
+	defer server.Close()
 
-		assert.ErrorIs(err, ErrNetworkError)
-		assert.Contains(err.Error(), `no such host`)
+	t.Run("HTML", func(t *testing.T) {
+		article, err := model.extractContentFromURL(t.Context(), server.URL)
+		require.NoError(t, err)
+		assert.Equal(t, "Example article", article.Title)
+		assert.Contains(t, article.TextContent, "Article text for summarization.")
+	})
+
+	t.Run("CanceledRequest", func(t *testing.T) {
+		ctx, cancel := context.WithCancel(t.Context())
+		cancel()
+
+		article, err := model.extractContentFromURL(ctx, server.URL)
+		require.ErrorIs(t, err, ErrNetworkError)
+		assert.Nil(t, article)
 	})
 
 	t.Run("WeChatOfficialAccount", func(t *testing.T) {
